@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Spam Detector</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #0f0f1a;
+      color: #e0e0e0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .container {
+      background: #1a1a2e;
+      border: 1px solid #2a2a4a;
+      border-radius: 16px;
+      padding: 40px;
+      width: 100%;
+      max-width: 700px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    }
+
+    h1 {
+      text-align: center;
+      font-size: 2rem;
+      margin-bottom: 8px;
+      background: linear-gradient(135deg, #6c63ff, #48b0f7);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .subtitle {
+      text-align: center;
+      color: #888;
+      margin-bottom: 32px;
+      font-size: 0.95rem;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: 600;
+      color: #aaa;
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    textarea {
+      width: 100%;
+      height: 200px;
+      background: #0f0f1a;
+      border: 1px solid #2a2a4a;
+      border-radius: 10px;
+      color: #e0e0e0;
+      font-size: 0.95rem;
+      padding: 14px;
+      resize: vertical;
+      outline: none;
+      transition: border-color 0.2s;
+      font-family: inherit;
+    }
+
+    textarea:focus {
+      border-color: #6c63ff;
+    }
+
+    textarea::placeholder { color: #444; }
+
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    button {
+      flex: 1;
+      padding: 14px;
+      border: none;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+
+    button:active { transform: scale(0.98); }
+
+    #analyzeBtn {
+      background: linear-gradient(135deg, #6c63ff, #48b0f7);
+      color: white;
+    }
+
+    #clearBtn {
+      background: #2a2a4a;
+      color: #aaa;
+    }
+
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    #result {
+      margin-top: 28px;
+      display: none;
+    }
+
+    .result-card {
+      border-radius: 12px;
+      padding: 24px;
+      text-align: center;
+    }
+
+    .result-card.spam {
+      background: rgba(255, 80, 80, 0.1);
+      border: 1px solid rgba(255, 80, 80, 0.4);
+    }
+
+    .result-card.not-spam {
+      background: rgba(72, 200, 120, 0.1);
+      border: 1px solid rgba(72, 200, 120, 0.4);
+    }
+
+    .result-icon { font-size: 3rem; margin-bottom: 10px; }
+
+    .result-label {
+      font-size: 1.6rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .result-card.spam .result-label { color: #ff5050; }
+    .result-card.not-spam .result-label { color: #48c878; }
+
+    .result-sub { color: #888; font-size: 0.9rem; margin-bottom: 20px; }
+
+    .bars { display: flex; flex-direction: column; gap: 10px; text-align: left; }
+
+    .bar-row { display: flex; flex-direction: column; gap: 4px; }
+
+    .bar-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      color: #aaa;
+    }
+
+    .bar-track {
+      height: 8px;
+      background: #2a2a4a;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 99px;
+      transition: width 0.6s ease;
+    }
+
+    .bar-fill.spam-bar { background: #ff5050; }
+    .bar-fill.ham-bar  { background: #48c878; }
+
+    #loader {
+      display: none;
+      text-align: center;
+      margin-top: 20px;
+      color: #666;
+      font-size: 0.9rem;
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 18px; height: 18px;
+      border: 2px solid #333;
+      border-top-color: #6c63ff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 8px;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Spam Detector</h1>
+    <p class="subtitle">Paste any email below to check if it's spam</p>
+
+    <label for="emailText">Email Content</label>
+    <textarea id="emailText" placeholder="Paste your email text here..."></textarea>
+
+    <div class="btn-row">
+      <button id="analyzeBtn" onclick="analyze()">Analyze Email</button>
+      <button id="clearBtn" onclick="clearAll()">Clear</button>
+    </div>
+
+    <div id="loader"><span class="spinner"></span>Analyzing...</div>
+
+    <div id="result"></div>
+  </div>
+
+  <script>
+    async function analyze() {
+      const text = document.getElementById("emailText").value.trim();
+      if (!text) { alert("Please paste some email text first."); return; }
+
+      const btn = document.getElementById("analyzeBtn");
+      const loader = document.getElementById("loader");
+      const resultDiv = document.getElementById("result");
+
+      btn.disabled = true;
+      loader.style.display = "block";
+      resultDiv.style.display = "none";
+
+      try {
+        const res = await fetch("/predict", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text })
+        });
+
+        const data = await res.json();
+
+        if (data.error) { alert(data.error); return; }
+
+        const isSpam = data.prediction === "spam";
+
+        resultDiv.innerHTML = `
+          <div class="result-card ${isSpam ? "spam" : "not-spam"}">
+            <div class="result-icon">${isSpam ? "🚨" : "✅"}</div>
+            <div class="result-label">${isSpam ? "SPAM" : "NOT SPAM"}</div>
+            <div class="result-sub">Here's the confidence breakdown</div>
+            <div class="bars">
+              <div class="bar-row">
+                <div class="bar-label"><span>Spam</span><span>${data.spam_probability}%</span></div>
+                <div class="bar-track"><div class="bar-fill spam-bar" style="width:${data.spam_probability}%"></div></div>
+              </div>
+              <div class="bar-row">
+                <div class="bar-label"><span>Not Spam</span><span>${data.not_spam_probability}%</span></div>
+                <div class="bar-track"><div class="bar-fill ham-bar" style="width:${data.not_spam_probability}%"></div></div>
+              </div>
+            </div>
+          </div>`;
+
+        resultDiv.style.display = "block";
+      } catch (e) {
+        alert("Error connecting to server. Make sure Flask is running.");
+      } finally {
+        btn.disabled = false;
+        loader.style.display = "none";
+      }
+    }
+
+    function clearAll() {
+      document.getElementById("emailText").value = "";
+      document.getElementById("result").style.display = "none";
+    }
+
+    document.getElementById("emailText").addEventListener("keydown", e => {
+      if (e.ctrlKey && e.key === "Enter") analyze();
+    });
+  </script>
+</body>
+</html>
